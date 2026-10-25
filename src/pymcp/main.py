@@ -1,3 +1,4 @@
+import argparse
 import logging
 import os
 import sys
@@ -9,18 +10,42 @@ from .tools import register_all
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Python MCP Server")
+    parser.add_argument(
+        "--transport",
+        choices=["stdio", "sse"],
+        default=os.environ.get("PYMCP_TRANSPORT", "stdio"),
+        help="Transport protocol (stdio or sse)",
+    )
+    parser.add_argument(
+        "--host",
+        default=os.environ.get("PYMCP_HOST", "127.0.0.1"),
+        help="Host for SSE transport",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("PYMCP_PORT", "8000")),
+        help="Port for SSE transport",
+    )
+    args = parser.parse_args()
+
     _setup_logging()
 
-    mcp = FastMCP("python-mcp-server")
+    mcp = FastMCP("python-mcp-server", host=args.host, port=args.port)
     manager = ProjectManager()
 
     register_all(mcp, manager)
 
-    logging.getLogger(__name__).info(
-        "MCP server started (python-mcp-server v1.0.2)."
+    logger = logging.getLogger(__name__)
+    logger.info(
+        f"MCP server starting (python-mcp-server v1.0.2) with transport={args.transport}."
     )
 
-    mcp.run(transport="stdio")
+    if args.transport == "sse":
+        mcp.run(transport="sse")
+    else:
+        mcp.run(transport="stdio")
 
 
 def _setup_logging() -> None:
